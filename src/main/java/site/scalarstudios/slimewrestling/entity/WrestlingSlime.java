@@ -49,7 +49,9 @@ import net.neoforged.neoforge.common.Tags;
 import org.jspecify.annotations.Nullable;
 import site.scalarstudios.slimewrestling.entity.goal.AssistOwnerGoal;
 import site.scalarstudios.slimewrestling.entity.goal.DefendOwnerGoal;
+import site.scalarstudios.slimewrestling.item.LoveJellyItem;
 import site.scalarstudios.slimewrestling.item.SaddleJellyItem;
+import site.scalarstudios.slimewrestling.item.SlimeLinkerItem;
 import site.scalarstudios.slimewrestling.item.SlimeWrestlingItems;
 import site.scalarstudios.slimewrestling.item.StatJellyItem;
 import site.scalarstudios.slimewrestling.item.WrestlingSlimeItem;
@@ -90,6 +92,15 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
     private static final EntityDataAccessor<Byte> DATA_COLOR = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_HERITAGE = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Boolean> DATA_RACING = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.BOOLEAN);
+    // Stats and generation are synced so the Slime Lens can show them. The five stats are packed 4 bits each into one int
+    private static final EntityDataAccessor<Integer> DATA_STATS = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_GENERATION = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.INT);
+
+    // Breeding: how long a slime stays in love after a Love Jelly, how far it looks for a partner, and how long before
+    // it can breed again
+    private static final int LOVE_TICKS = 30 * 20;
+    private static final double PARTNER_RANGE = 8.0;
+    private static final int BREEDING_COOLDOWN_TICKS = 5 * 60 * 20;
 
     // While ridden, a Racing Slime hops along on its own every HOP_INTERVAL ticks, this high
     private static final int HOP_INTERVAL = 8;
@@ -114,11 +125,17 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
     // How often a slime checks that its owner still has its item, in ticks
     private static final int LINK_CHECK_INTERVAL = 20;
 
-    // Only the server needs the stats for now, so they aren't synced
-    private SlimeStats stats = SlimeStats.DEFAULT;
-
-    // The player whose Wrestling Slime item this slime came from
+    // The player whose Wrestling Slime item this slime came from (or who bred it)
     private @Nullable UUID owner;
+
+    // False for a bred slime that hasn't been turned into an item with a Slime Linker yet. It has no item to go back
+    // into, so it isn't removed when its owner logs out, and it drops as an item if it's defeated
+    private boolean linked = true;
+
+    // How much longer it's in love after a Love Jelly, who fed it, and the game time it can breed again
+    private int inLove;
+    private @Nullable UUID loveCause;
+    private long breedingCooldownEnd;
 
     // The last tick this slime was in combat (had a target, took damage or dealt damage)
     private int lastCombatTick;
@@ -141,6 +158,8 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
         entityData.define(DATA_COLOR, (byte) SlimeData.DEFAULT_COLOR.getId());
         entityData.define(DATA_HERITAGE, (byte) Heritage.SLIME.ordinal());
         entityData.define(DATA_RACING, false);
+        entityData.define(DATA_STATS, packStats(SlimeStats.DEFAULT));
+        entityData.define(DATA_GENERATION, 1);
     }
 
     // Hop after the target (jumping more often while fighting), otherwise hop back toward the owner when it strays
@@ -210,7 +229,7 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
     // Health comes from the Vitality stat, not the cube size
     @Override
     protected void setCubeMobHealth(int actualSize) {
-        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(StatEffects.maxHealth(this.stats.vitality()));
+        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(StatEffects.maxHealth(this.getStats().vitality()));
     }
 
     // Setting the cube size resets movement speed (and health), so put the stats back on top of it
@@ -225,11 +244,11 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
      * moves, Vitality its maximum health and Attack how hard it hits. See StatEffects for the numbers.
      */
     private void applyStats() {
-        this.getAttribute(Attributes.SCALE).setBaseValue(StatEffects.scale(this.stats.size()));
-        this.getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(StatEffects.jumpStrength(this.stats.bounce()));
-        this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(StatEffects.movementSpeed(this.stats.speed()));
-        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(StatEffects.maxHealth(this.stats.vitality()));
-        this.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(StatEffects.attackDamage(this.stats.attack()));
+        this.getAttribute(Attributes.SCALE).setBaseValue(StatEffects.scale(this.getStats().size()));
+        this.getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(StatEffects.jumpStrength(this.getStats().bounce()));
+        this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(StatEffects.movementSpeed(this.getStats().speed()));
+        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(StatEffects.maxHealth(this.getStats().vitality()));
+        this.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(StatEffects.attackDamage(this.getStats().attack()));
         if (this.getHealth() > this.getMaxHealth()) {
             this.setHealth(this.getMaxHealth());
         }
@@ -248,7 +267,33 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
     }
 
     public SlimeStats getStats() {
-        return this.stats;
+        return unpackStats(this.entityData.get(DATA_STATS));
+    }
+
+    /**
+     * Changes the slime's stats, updating its size, speed, health and so on to match
+     *
+     * @param stats the new stats
+     */
+    public void setStats(SlimeStats stats) {
+        this.entityData.set(DATA_STATS, packStats(stats));
+        this.applyStats();
+    }
+
+    public int getGeneration() {
+        return this.entityData.get(DATA_GENERATION);
+    }
+
+    public boolean isLinked() {
+        return this.linked;
+    }
+
+    private static int packStats(SlimeStats stats) {
+        return stats.size() | stats.bounce() << 4 | stats.attack() << 8 | stats.vitality() << 12 | stats.speed() << 16;
+    }
+
+    private static SlimeStats unpackStats(int packed) {
+        return new SlimeStats(packed & 15, packed >> 4 & 15, packed >> 8 & 15, packed >> 12 & 15, packed >> 16 & 15);
     }
 
     /**
@@ -275,7 +320,7 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
     }
 
     public SlimeData getSlimeData() {
-        return new SlimeData(this.getColor(), this.getHeritage(), this.stats, this.isRacing());
+        return new SlimeData(this.getColor(), this.getHeritage(), this.getStats(), this.isRacing(), this.getGeneration(), this.breedingCooldownEnd);
     }
 
     /**
@@ -287,8 +332,9 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
         this.setColor(data.color());
         this.entityData.set(DATA_HERITAGE, (byte) data.heritage().ordinal());
         this.entityData.set(DATA_RACING, data.racing());
-        this.stats = data.stats();
-        this.applyStats();
+        this.entityData.set(DATA_GENERATION, data.generation());
+        this.breedingCooldownEnd = data.breedingCooldownEnd();
+        this.setStats(data.stats());
     }
 
     public @Nullable UUID getOwner() {
@@ -316,11 +362,12 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
         super.tick();
         if (!this.level().isClientSide() && this.isAlive()) {
             this.tickRegeneration();
+            this.tickLove();
         }
         // A slime whose owner is offline, or no longer has its item, has nowhere to return to, so it removes itself
         // instead of lingering as a second copy. This mostly catches slimes that were in unloaded chunks when they were
         // recalled, since everything else recalls the slime directly
-        if (!this.level().isClientSide() && this.isAlive() && this.owner != null && this.tickCount % LINK_CHECK_INTERVAL == 0) {
+        if (!this.level().isClientSide() && this.isAlive() && this.linked && this.owner != null && this.tickCount % LINK_CHECK_INTERVAL == 0) {
             ServerPlayer owner = this.getOnlineOwner();
             if (owner == null || WrestlingSlimeItem.findLinkedStack(owner, this.getUUID()) == null) {
                 this.discard();
@@ -380,12 +427,17 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
             return;
         }
 
-        ServerPlayer owner = this.getOnlineOwner();
-        if (owner != null) {
-            ItemStack stack = WrestlingSlimeItem.findLinkedStack(owner, this.getUUID());
-            if (stack != null) {
-                WrestlingSlimeItem.storeSlime(stack, this);
+        if (this.linked) {
+            ServerPlayer owner = this.getOnlineOwner();
+            if (owner != null) {
+                ItemStack stack = WrestlingSlimeItem.findLinkedStack(owner, this.getUUID());
+                if (stack != null) {
+                    WrestlingSlimeItem.storeSlime(stack, this);
+                }
             }
+        } else if (this.level() instanceof ServerLevel level) {
+            // A bred slime that was never linked has no item to go back into, so it drops as one instead of being lost
+            this.spawnAtLocation(level, WrestlingSlimeItem.createStack(this.getSlimeData()));
         }
 
         if (this.getHeritage() == Heritage.SULFUR_CUBE && this.level() instanceof ServerLevel level) {
@@ -448,6 +500,12 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
         if (stack.getItem() instanceof StatJellyItem jelly) {
             return this.feed(player, stack, jelly);
         }
+        if (stack.getItem() instanceof LoveJellyItem) {
+            return this.fallInLove(player, stack);
+        }
+        if (stack.getItem() instanceof SlimeLinkerItem) {
+            return this.link(player, stack);
+        }
         if (stack.getItem() instanceof SaddleJellyItem) {
             return this.saddle(player, stack);
         }
@@ -482,6 +540,137 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
             return false;
         }
         return true;
+    }
+
+    /**
+     * Feeds the slime a Love Jelly so it looks for a partner to breed with: another slime of its color that's also in
+     * love. The Jelly isn't used up if the slime is already in love or still recovering from breeding.
+     *
+     * @param player the player feeding it
+     * @param stack  the Love Jelly
+     * @return the result of the interaction
+     */
+    private InteractionResult fallInLove(Player player, ItemStack stack) {
+        if (this.level().isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (!this.checkOwner(player)) {
+            return InteractionResult.FAIL;
+        }
+        if (this.inLove > 0) {
+            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.already_in_love").withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+        long cooldownLeft = this.breedingCooldownEnd - this.level().getGameTime();
+        if (cooldownLeft > 0) {
+            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.breeding_cooldown", (cooldownLeft + 19) / 20).withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+        this.inLove = LOVE_TICKS;
+        this.loveCause = player.getUUID();
+        stack.consume(1, player);
+        this.playSound(SoundEvents.SLIME_SQUISH, 1.0F, 1.6F);
+        this.heartParticles(3);
+        return InteractionResult.SUCCESS_SERVER;
+    }
+
+    /**
+     * Counts down the slime's love, and breeds with the first slime of its color nearby that's also in love
+     */
+    private void tickLove() {
+        if (this.inLove <= 0) {
+            return;
+        }
+        this.inLove--;
+        if (this.tickCount % 10 == 0) {
+            this.heartParticles(1);
+        }
+        if (this.tickCount % 10 != 0 || !(this.level() instanceof ServerLevel level)) {
+            return;
+        }
+        for (WrestlingSlime partner : level.getEntitiesOfClass(WrestlingSlime.class, this.getBoundingBox().inflate(PARTNER_RANGE))) {
+            if (partner != this && partner.isAlive() && partner.inLove > 0 && partner.getColor() == this.getColor()) {
+                this.breedWith(level, partner);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Breeds with another slime of the same color, making a new slime between them. The baby has the parents' color,
+     * their averaged stats (see SlimeStats.breed), their heritage (a random one of the two if they differ), and is one
+     * generation after the older parent. It belongs to whoever fed this slime its Love Jelly, but has no item until
+     * they use a Slime Linker on it.
+     *
+     * @param level   the level the slimes are in
+     * @param partner the other parent
+     */
+    private void breedWith(ServerLevel level, WrestlingSlime partner) {
+        SlimeData mine = this.getSlimeData();
+        SlimeData theirs = partner.getSlimeData();
+        Heritage heritage = mine.heritage() == theirs.heritage() ? mine.heritage() : (this.random.nextBoolean() ? mine.heritage() : theirs.heritage());
+        SlimeStats stats = SlimeStats.breed(mine.stats(), theirs.stats(), this.random);
+        int generation = Math.max(mine.generation(), theirs.generation()) + 1;
+        SlimeData babyData = new SlimeData(this.getColor(), heritage, stats, false, generation, 0L);
+        UUID breeder = this.loveCause;
+
+        WrestlingSlime baby = SlimeWrestlingEntities.WRESTLING_SLIME.get().spawn(level, placed -> {
+            placed.setSlimeData(babyData);
+            placed.setOwner(breeder);
+            placed.linked = false;
+        }, this.blockPosition(), EntitySpawnReason.BREEDING, false, false);
+        if (baby == null) {
+            return;
+        }
+        baby.setHealth(baby.getMaxHealth());
+        baby.snapTo((this.getX() + partner.getX()) / 2.0, Math.max(this.getY(), partner.getY()), (this.getZ() + partner.getZ()) / 2.0, this.getYRot(), 0.0F);
+
+        for (WrestlingSlime parent : List.of(this, partner)) {
+            parent.inLove = 0;
+            parent.loveCause = null;
+            parent.breedingCooldownEnd = level.getGameTime() + BREEDING_COOLDOWN_TICKS;
+            parent.syncToItem();
+            parent.heartParticles(6);
+        }
+        this.playSound(SoundEvents.SLIME_SQUISH, 1.0F, 0.8F);
+        ServerPlayer player = breeder == null ? null : level.getServer().getPlayerList().getPlayer(breeder);
+        if (player != null) {
+            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.bred", generation).withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+    }
+
+    private void heartParticles(int count) {
+        if (this.level() instanceof ServerLevel level) {
+            level.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + this.getBbHeight() * 0.8, this.getZ(), count, this.getBbWidth() * 0.3, this.getBbHeight() * 0.2, this.getBbWidth() * 0.3, 0.0);
+        }
+    }
+
+    /**
+     * Turns a bred slime that hasn't got an item yet into one with a Slime Linker, giving it to the player
+     *
+     * @param player the player linking it
+     * @param stack  the Slime Linker
+     * @return the result of the interaction
+     */
+    private InteractionResult link(Player player, ItemStack stack) {
+        if (this.level().isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (this.linked) {
+            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.already_linked").withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+        if (!this.checkOwner(player)) {
+            return InteractionResult.FAIL;
+        }
+        ItemStack slimeItem = WrestlingSlimeItem.createStack(this.getSlimeData());
+        if (!player.getInventory().add(slimeItem) && this.level() instanceof ServerLevel level) {
+            player.spawnAtLocation(level, slimeItem);
+        }
+        stack.consume(1, player);
+        this.playSound(SoundEvents.SLIME_SQUISH_SMALL, 1.0F, 1.2F);
+        this.discard();
+        return InteractionResult.SUCCESS_SERVER;
     }
 
     /**
@@ -597,7 +786,7 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
 
     @Override
     protected float getRiddenSpeed(Player controller) {
-        return StatEffects.ridingSpeed(this.stats.speed());
+        return StatEffects.ridingSpeed(this.getStats().speed());
     }
 
     /**
@@ -665,17 +854,16 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
 
         SlimeStat up = jelly.getUp();
         SlimeStat down = jelly.getDown();
-        if (this.stats.get(up) >= SlimeStats.MAX) {
+        if (this.getStats().get(up) >= SlimeStats.MAX) {
             player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.stat_maxed", up.getDisplayName(), SlimeStats.MAX).withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
-        if (this.stats.get(down) <= SlimeStats.MIN) {
+        if (this.getStats().get(down) <= SlimeStats.MIN) {
             player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.stat_empty", down.getDisplayName(), SlimeStats.MIN).withStyle(ChatFormatting.RED));
             return InteractionResult.FAIL;
         }
 
-        this.stats = this.stats.shift(up, down);
-        this.applyStats();
+        this.setStats(this.getStats().shift(up, down));
         this.syncToItem();
         stack.consume(1, player);
 
@@ -684,7 +872,7 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + this.getBbHeight() * 0.6, this.getZ(), 6, this.getBbWidth() * 0.3, this.getBbHeight() * 0.3, this.getBbWidth() * 0.3, 0.0);
         }
         player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.fed",
-                up.getDisplayName(), this.stats.get(up), down.getDisplayName(), this.stats.get(down)).withStyle(ChatFormatting.GREEN));
+                up.getDisplayName(), this.getStats().get(up), down.getDisplayName(), this.getStats().get(down)).withStyle(ChatFormatting.GREEN));
         return InteractionResult.SUCCESS_SERVER;
     }
 
@@ -699,6 +887,9 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
         super.addAdditionalSaveData(output);
         output.store("SlimeData", SlimeData.CODEC, this.getSlimeData());
         output.storeNullable("Owner", UUIDUtil.CODEC, this.owner);
+        output.putBoolean("Linked", this.linked);
+        output.putInt("InLove", this.inLove);
+        output.storeNullable("LoveCause", UUIDUtil.CODEC, this.loveCause);
     }
 
     @Override
@@ -706,6 +897,9 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
         super.readAdditionalSaveData(input);
         this.setSlimeData(input.read("SlimeData", SlimeData.CODEC).orElse(SlimeData.DEFAULT));
         this.owner = input.read("Owner", UUIDUtil.CODEC).orElse(null);
+        this.linked = input.getBooleanOr("Linked", true);
+        this.inLove = input.getIntOr("InLove", 0);
+        this.loveCause = input.read("LoveCause", UUIDUtil.CODEC).orElse(null);
     }
 
     @Override

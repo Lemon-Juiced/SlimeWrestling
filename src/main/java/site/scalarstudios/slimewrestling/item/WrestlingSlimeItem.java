@@ -25,8 +25,6 @@ import site.scalarstudios.slimewrestling.entity.SlimeWrestlingEntities;
 import site.scalarstudios.slimewrestling.entity.WrestlingSlime;
 import site.scalarstudios.slimewrestling.item.component.SlimeWrestlingComponents;
 import site.scalarstudios.slimewrestling.slime.SlimeData;
-import site.scalarstudios.slimewrestling.slime.SlimeStat;
-import site.scalarstudios.slimewrestling.slime.SlimeStats;
 
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -55,6 +53,18 @@ public class WrestlingSlimeItem extends Item {
      */
     public static SlimeData getSlimeData(ItemStack stack) {
         return stack.getOrDefault(SlimeWrestlingComponents.SLIME_DATA.get(), SlimeData.DEFAULT);
+    }
+
+    /**
+     * Makes a Wrestling Slime item holding a slime
+     *
+     * @param data the slime's color, heritage, stats and so on
+     * @return the item
+     */
+    public static ItemStack createStack(SlimeData data) {
+        ItemStack stack = new ItemStack(SlimeWrestlingItems.WRESTLING_SLIME.get());
+        stack.set(SlimeWrestlingComponents.SLIME_DATA.get(), data);
+        return stack;
     }
 
     /**
@@ -261,46 +271,12 @@ public class WrestlingSlimeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag flag) {
-        SlimeData data = getSlimeData(stack);
-        builder.accept(label("color", Component.translatable("color.minecraft." + data.color().getName()).withColor(data.color().getTextColor())));
-        builder.accept(label("heritage", data.heritage().getDisplayName().withStyle(ChatFormatting.WHITE)));
-
-        builder.accept(Component.translatable("tooltip.slimewrestling.stats").withStyle(ChatFormatting.GRAY));
-        for (SlimeStat stat : SlimeStat.values()) {
-            builder.accept(stat(stat, data.stats().get(stat)));
-        }
-
-        if (data.racing()) {
-            builder.accept(Component.translatable("tooltip.slimewrestling.racing").withStyle(ChatFormatting.GOLD));
-        }
+        getSlimeData(stack).describe(builder);
         if (isDeployed(stack)) {
             builder.accept(Component.translatable("tooltip.slimewrestling.deployed").withStyle(ChatFormatting.GREEN));
             builder.accept(Component.translatable("tooltip.slimewrestling.recall").withStyle(ChatFormatting.DARK_GRAY));
         } else {
             builder.accept(Component.translatable("tooltip.slimewrestling.deploy").withStyle(ChatFormatting.DARK_GRAY));
         }
-    }
-
-    /**
-     * Builds a "Name: value" tooltip line
-     *
-     * @param key   the line's key, under tooltip.slimewrestling
-     * @param value the value to show after the name
-     * @return the tooltip line
-     */
-    private static Component label(String key, Component value) {
-        return Component.translatable("tooltip.slimewrestling." + key, value).withStyle(ChatFormatting.GRAY);
-    }
-
-    /**
-     * Builds an indented tooltip line for one stat, like "Size: 5/10"
-     *
-     * @param stat  the stat
-     * @param value the stat's value
-     * @return the tooltip line
-     */
-    private static Component stat(SlimeStat stat, int value) {
-        Component shown = Component.translatable("tooltip.slimewrestling.stat_value", value, SlimeStats.MAX).withStyle(ChatFormatting.WHITE);
-        return Component.translatable("tooltip.slimewrestling.stat", stat.getDisplayName(), shown).withStyle(ChatFormatting.GRAY);
     }
 }

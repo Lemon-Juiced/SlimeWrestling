@@ -10,10 +10,13 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterConditionalItemModelPropertyEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import site.scalarstudios.slimewrestling.client.IsRacingProperty;
 import site.scalarstudios.slimewrestling.client.RacingGearLayer;
 import site.scalarstudios.slimewrestling.client.SlimeColorTint;
+import site.scalarstudios.slimewrestling.client.SlimeLensOverlay;
 import site.scalarstudios.slimewrestling.client.SlimeParticleProvider;
 import site.scalarstudios.slimewrestling.client.WrestlingSlimeRenderer;
 import site.scalarstudios.slimewrestling.entity.SlimeWrestlingEntities;
@@ -36,6 +39,16 @@ public class SlimeWrestlingClient {
     @SubscribeEvent
     static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(SlimeWrestlingEntities.WRESTLING_SLIME.get(), WrestlingSlimeRenderer::new);
+    }
+
+    /**
+     * Adds the Slime Lens readout beside the crosshair
+     *
+     * @param event the event to register HUD layers with
+     */
+    @SubscribeEvent
+    static void registerGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR, Identifier.fromNamespaceAndPath(SlimeWrestling.MODID, "slime_lens"), new SlimeLensOverlay());
     }
 
     /**

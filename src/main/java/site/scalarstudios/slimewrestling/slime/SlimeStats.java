@@ -6,6 +6,10 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The five stats that decide how a slime fights, each from 0 to 10. Every slime starts at 5 in everything, and feeding
@@ -49,6 +53,46 @@ public record SlimeStats(int size, int bounce, int attack, int vitality, int spe
         attack = Mth.clamp(attack, MIN, MAX);
         vitality = Mth.clamp(vitality, MIN, MAX);
         speed = Mth.clamp(speed, MIN, MAX);
+    }
+
+    /**
+     * Gets the stats of a bred slime: the average of its parents', rounded down. Rounding down can lose a point wherever
+     * the parents' stats average out to a half, so those points go back to random stats that were rounded down. That way
+     * a bred slime has the same total as its parents (25) and never goes over it.
+     *
+     * @param first  one parent's stats
+     * @param second the other parent's stats
+     * @param random the random source, for handing out the rounded off points
+     * @return the bred slime's stats
+     */
+    public static SlimeStats breed(SlimeStats first, SlimeStats second, RandomSource random) {
+        SlimeStats child = DEFAULT;
+        List<SlimeStat> roundedDown = new ArrayList<>();
+        int total = 0;
+        for (SlimeStat stat : SlimeStat.values()) {
+            int sum = first.get(stat) + second.get(stat);
+            child = child.with(stat, sum / 2);
+            total += sum / 2;
+            if (sum % 2 != 0) {
+                roundedDown.add(stat);
+            }
+        }
+        int parentTotal = Math.min(first.total(), second.total());
+        while (total < parentTotal && !roundedDown.isEmpty()) {
+            SlimeStat stat = roundedDown.remove(random.nextInt(roundedDown.size()));
+            child = child.with(stat, child.get(stat) + 1);
+            total++;
+        }
+        return child;
+    }
+
+    /**
+     * Gets all five stats added together, 25 for every slime since Jellies only move points around
+     *
+     * @return the total
+     */
+    public int total() {
+        return this.size + this.bounce + this.attack + this.vitality + this.speed;
     }
 
     /**

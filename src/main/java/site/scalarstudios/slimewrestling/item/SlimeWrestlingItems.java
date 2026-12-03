@@ -38,6 +38,15 @@ public class SlimeWrestlingItems {
     // Saddle Jelly, turns a Wrestling Slime into a Racing Slime
     public static final DeferredItem<SaddleJellyItem> SADDLE_JELLY = ITEMS.registerItem("saddle_jelly", SaddleJellyItem::new);
 
+    // Love Jelly, makes two slimes of the same color breed
+    public static final DeferredItem<LoveJellyItem> LOVE_JELLY = ITEMS.registerItem("love_jelly", LoveJellyItem::new);
+
+    // Slime Linker, turns a bred slime into a Wrestling Slime item
+    public static final DeferredItem<SlimeLinkerItem> SLIME_LINKER = ITEMS.registerItem("slime_linker", SlimeLinkerItem::new);
+
+    // Slime Lens, shows a slime's stats while looking at it
+    public static final DeferredItem<SlimeLensItem> SLIME_LENS = ITEMS.registerItem("slime_lens", SlimeLensItem::new, () -> new Item.Properties().stacksTo(1));
+
     private static DeferredItem<StatJellyItem> jelly(String name, SlimeStat up, SlimeStat down) {
         return ITEMS.registerItem(name, properties -> new StatJellyItem(up, down, properties));
     }

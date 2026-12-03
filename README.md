@@ -58,6 +58,14 @@
 - Speed sets how fast it goes and Bounce how high it jumps, and Racing Slimes (and their riders) take no fall damage
 - Use **Shears** on it to take the saddle off and get the Saddle Jelly back
 
+### Breeding
+- Feed two slimes of the same color a **Love Jelly** (Slimeball + Sweet Berries) each, and they breed when they're near each other
+- The baby has its parents' color, their stats averaged (rounded down, with any rounded off points handed back out so it still has 25 in total), and their heritage, or a random one of the two if they differ
+- Every slime has a **generation**: crafted slimes are generation 1, and a bred slime is one generation after its older parent
+- A slime has to wait 5 minutes after breeding before it can breed again
+- A newborn slime has no item yet. Use a **Slime Linker** (Slimeball + Lead) on it to turn it into a Wrestling Slime item, and if it's defeated before then it drops as one
+- Hold a **Slime Lens** (Slimeball + Glass Pane + Copper Ingot) and look at any slime to see its color, heritage, generation and stats, handy for deciding whether a newborn is worth keeping
+
 ### Colors
 - Use any vanilla dye on a slime to set its color and pick its team
 - Slimes of the same color are allies and won't attack each other
