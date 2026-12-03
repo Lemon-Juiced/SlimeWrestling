@@ -5,6 +5,26 @@
   "item.slimewrestling.wrestling_slime.already_deployed": "This slime is already deployed, Shift + Right Click to recall it",
   "entity.slimewrestling.wrestling_slime": "Wrestling Slime",
 
+  "item.slimewrestling.slime_soul": "Slime Soul",
+  "item.slimewrestling.magma_soul": "Magma Soul",
+  "item.slimewrestling.sulfur_soul": "Sulfur Soul",
+
+  "item.slimewrestling.heavy_jelly": "Heavy Jelly",
+  "item.slimewrestling.fizzy_jelly": "Fizzy Jelly",
+  "item.slimewrestling.hearty_jelly": "Hearty Jelly",
+  "item.slimewrestling.springy_jelly": "Springy Jelly",
+  "item.slimewrestling.sharp_jelly": "Sharp Jelly",
+  "item.slimewrestling.puffy_jelly": "Puffy Jelly",
+  "item.slimewrestling.mellow_jelly": "Mellow Jelly",
+  "item.slimewrestling.rocky_jelly": "Rocky Jelly",
+  "item.slimewrestling.slick_jelly": "Slick Jelly",
+  "item.slimewrestling.airy_jelly": "Airy Jelly",
+
+  "entity.slimewrestling.wrestling_slime.fed": "%s is now %s, %s is now %s",
+  "entity.slimewrestling.wrestling_slime.stat_maxed": "%s is already at %s",
+  "entity.slimewrestling.wrestling_slime.stat_empty": "%s is already at %s",
+  "entity.slimewrestling.wrestling_slime.not_owner": "Only this slime's owner can feed it",
+
   "heritage.slimewrestling.slime": "Slime",
   "heritage.slimewrestling.magma_cube": "Magma Cube",
   "heritage.slimewrestling.sulfur_cube": "Sulfur Cube",
@@ -19,6 +39,11 @@
   "tooltip.slimewrestling.heritage": "Heritage: %s",
   "tooltip.slimewrestling.stats": "Stats:",
   "tooltip.slimewrestling.stat": "  %s: %s",
+  "tooltip.slimewrestling.stat_value": "%s/%s",
+  "tooltip.slimewrestling.soul": "Craft with 8 Slimeballs to make a %s Wrestling Slime",
+  "tooltip.slimewrestling.jelly.up": "+1 %s",
+  "tooltip.slimewrestling.jelly.down": "-1 %s",
+  "tooltip.slimewrestling.jelly.use": "Right Click your deployed slime to feed it",
   "tooltip.slimewrestling.deployed": "Deployed",
   "tooltip.slimewrestling.deploy": "Right Click a block to deploy",
   "tooltip.slimewrestling.recall": "Shift + Right Click to recall"

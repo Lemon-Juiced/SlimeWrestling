@@ -3,7 +3,10 @@ package site.scalarstudios.slimewrestling.entity;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -41,12 +44,14 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 import site.scalarstudios.slimewrestling.entity.goal.AssistOwnerGoal;
 import site.scalarstudios.slimewrestling.entity.goal.DefendOwnerGoal;
+import site.scalarstudios.slimewrestling.item.StatJellyItem;
 import site.scalarstudios.slimewrestling.item.WrestlingSlimeItem;
 import site.scalarstudios.slimewrestling.item.component.SlimeWrestlingComponents;
 import site.scalarstudios.slimewrestling.particle.SlimeWrestlingParticles;
 import site.scalarstudios.slimewrestling.slime.Heritage;
 import site.scalarstudios.slimewrestling.slime.SlimeColors;
 import site.scalarstudios.slimewrestling.slime.SlimeData;
+import site.scalarstudios.slimewrestling.slime.SlimeStat;
 import site.scalarstudios.slimewrestling.slime.SlimeStats;
 
 import java.util.EnumSet;
@@ -154,6 +159,12 @@ public class WrestlingSlime extends AbstractCubeMob {
         }
     }
 
+    // Defeated slimes go back into their item, so they never split like vanilla slimes
+    @Override
+    protected int getSplitCount() {
+        return 0;
+    }
+
     @Override
     protected void setCubeMobHealth(int actualSize) {
         this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(PLACEHOLDER_MAX_HEALTH);
@@ -258,11 +269,14 @@ public class WrestlingSlime extends AbstractCubeMob {
     }
 
     /**
-     * Dyes the slime when it's right clicked with a dye, like a sheep
+     * Feeds the slime a Jelly or dyes it (like a sheep) when it's right clicked with one
      */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (stack.getItem() instanceof StatJellyItem jelly && this.isAlive()) {
+            return this.feed(player, stack, jelly);
+        }
         DyeColor dye = stack.get(DataComponents.DYE);
         if (dye != null && this.isAlive() && this.getColor() != dye) {
             this.level().playSound(player, this, SoundEvents.DYE_USE, SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -274,6 +288,49 @@ public class WrestlingSlime extends AbstractCubeMob {
             return InteractionResult.SUCCESS;
         }
         return super.mobInteract(player, hand);
+    }
+
+    /**
+     * Feeds the slime a Jelly, moving a point from one stat to another. Only the owner can feed it, and the Jelly isn't
+     * used up if it would push a stat past 10 or below 0.
+     *
+     * @param player the player feeding it
+     * @param stack  the Jelly
+     * @param jelly  the Jelly's item
+     * @return the result of the interaction
+     */
+    private InteractionResult feed(Player player, ItemStack stack, StatJellyItem jelly) {
+        // Stats and the owner aren't synced, so the client can't check anything and leaves it to the server
+        if (this.level().isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (this.owner != null && !this.owner.equals(player.getUUID())) {
+            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.not_owner").withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+
+        SlimeStat up = jelly.getUp();
+        SlimeStat down = jelly.getDown();
+        if (this.stats.get(up) >= SlimeStats.MAX) {
+            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.stat_maxed", up.getDisplayName(), SlimeStats.MAX).withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+        if (this.stats.get(down) <= SlimeStats.MIN) {
+            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.stat_empty", down.getDisplayName(), SlimeStats.MIN).withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+
+        this.stats = this.stats.shift(up, down);
+        this.syncToItem();
+        stack.consume(1, player);
+
+        this.playSound(SoundEvents.SLIME_SQUISH, 1.0F, 1.4F);
+        if (this.level() instanceof ServerLevel level) {
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + this.getBbHeight() * 0.6, this.getZ(), 6, this.getBbWidth() * 0.3, this.getBbHeight() * 0.3, this.getBbWidth() * 0.3, 0.0);
+        }
+        player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.fed",
+                up.getDisplayName(), this.stats.get(up), down.getDisplayName(), this.stats.get(down)).withStyle(ChatFormatting.GREEN));
+        return InteractionResult.SUCCESS_SERVER;
     }
 
     // Magma Cube heritage is immune to fire and lava

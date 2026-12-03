@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:slime_ball",
+    "minecraft:iron_ingot"
+  ],
+  "result": {
+    "id": "slimewrestling:heavy_jelly"
+  }
+}

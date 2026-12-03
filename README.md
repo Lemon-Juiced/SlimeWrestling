@@ -33,9 +33,23 @@
 | **Speed** | Horizontal movement speed | Chases opponents and dodges attacks | Slow, but can focus on powerful hits |
 
 ### Trade-offs
-- Each slime has a limited pool of stat points spread across its five stats
-- Putting more into one stat takes points away from the others
+- Every stat goes from 0 to 10, and every slime starts at 5 in all of them
+- Feed a deployed slime a **Jelly** to move a point from one stat to another, so the total never changes
+- A Jelly isn't used up if it would push a stat past 10 or below 0, and only a slime's owner can feed it
 - A heavy hitter, a nimble dodger and a bouncing tank should all be viable builds
+
+| Jelly | Raises | Lowers | Recipe |
+|---|---|---|---|
+| **Heavy Jelly** | Size | Speed | Slimeball + Iron Ingot |
+| **Fizzy Jelly** | Speed | Vitality | Slimeball + Sugar |
+| **Hearty Jelly** | Vitality | Bounce | Slimeball + Apple |
+| **Springy Jelly** | Bounce | Attack | Slimeball + Feather |
+| **Sharp Jelly** | Attack | Size | Slimeball + Flint |
+| **Puffy Jelly** | Size | Vitality | Slimeball + any Wool |
+| **Mellow Jelly** | Vitality | Attack | Slimeball + Honey Bottle |
+| **Rocky Jelly** | Attack | Speed | Slimeball + Cobblestone |
+| **Slick Jelly** | Speed | Bounce | Slimeball + Kelp |
+| **Airy Jelly** | Bounce | Size | Slimeball + String |
 
 ### Colors
 - Use any vanilla dye on a slime to set its color and pick its team
@@ -44,17 +58,16 @@
 ### Heritage
 - Every slime comes from one of three lines: **Slime**, **Magma Cube** or **Sulfur Cube**
 - Heritage is chosen when a slime is created and never changes, and heritages can't be mixed
-- Slimes, Magma Cubes and Sulfur Cubes each drop a new item, and that drop decides the heritage of the slime it's used to create
+- Slimes, Magma Cubes and Sulfur Cubes drop a **Slime Soul**, **Magma Soul** or **Sulfur Soul**
+- Craft a soul surrounded by 8 Slimeballs to make a Wrestling Slime of its heritage
+- Souls only drop from fully grown cubes killed by a player, with a 20% chance (more with Looting)
 - Heritage doesn't affect stats, it only gives a slime a trait of its own
 - **Slime:** slowly regenerates health once it's been out of combat for a while, and is the easiest heritage to get
 - **Magma Cube:** immune to fire and lava
 - **Sulfur Cube:** bursts like a firework when defeated, damaging nearby slimes without breaking any blocks. A last resort that can drag the opponent down with it and force a draw
 
 ## Planned
-- Exact numbers for each stat and how much each point is worth
-- The stat point system: how many points a slime has, and whether that grows over time
-- A way to influence where points go (feeding, training or items)
-- The names of the heritage drops, and the recipe or process for creating a slime
+- What each stat point is actually worth in a fight (stats are tracked but don't affect slimes yet)
 - How long a Slime heritage slime must stay out of combat before it starts healing, and how fast it heals
 - How strong the Sulfur Cube's burst is
 

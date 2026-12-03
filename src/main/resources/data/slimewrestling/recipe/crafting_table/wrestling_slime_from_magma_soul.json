@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "minecraft:slime_ball",
+    "S": "slimewrestling:magma_soul"
+  },
+  "pattern": [
+    "###",
+    "#S#",
+    "###"
+  ],
+  "result": {
+    "id": "slimewrestling:wrestling_slime",
+    "components": {
+      "slimewrestling:slime_data": {
+        "heritage": "magma_cube"
+      }
+    }
+  }
+}

@@ -4,7 +4,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -26,6 +25,7 @@ import site.scalarstudios.slimewrestling.entity.SlimeWrestlingEntities;
 import site.scalarstudios.slimewrestling.entity.WrestlingSlime;
 import site.scalarstudios.slimewrestling.item.component.SlimeWrestlingComponents;
 import site.scalarstudios.slimewrestling.slime.SlimeData;
+import site.scalarstudios.slimewrestling.slime.SlimeStat;
 import site.scalarstudios.slimewrestling.slime.SlimeStats;
 
 import java.util.UUID;
@@ -257,13 +257,10 @@ public class WrestlingSlimeItem extends Item {
         builder.accept(label("color", Component.translatable("color.minecraft." + data.color().getName()).withColor(data.color().getTextColor())));
         builder.accept(label("heritage", data.heritage().getDisplayName().withStyle(ChatFormatting.WHITE)));
 
-        SlimeStats stats = data.stats();
         builder.accept(Component.translatable("tooltip.slimewrestling.stats").withStyle(ChatFormatting.GRAY));
-        builder.accept(stat("size", stats.size()));
-        builder.accept(stat("bounce", stats.bounce()));
-        builder.accept(stat("attack", stats.attack()));
-        builder.accept(stat("vitality", stats.vitality()));
-        builder.accept(stat("speed", stats.speed()));
+        for (SlimeStat stat : SlimeStat.values()) {
+            builder.accept(stat(stat, data.stats().get(stat)));
+        }
 
         if (isDeployed(stack)) {
             builder.accept(Component.translatable("tooltip.slimewrestling.deployed").withStyle(ChatFormatting.GREEN));
@@ -285,14 +282,14 @@ public class WrestlingSlimeItem extends Item {
     }
 
     /**
-     * Builds an indented tooltip line for one stat
+     * Builds an indented tooltip line for one stat, like "Size: 5/10"
      *
-     * @param stat  the stat's name, under stat.slimewrestling
+     * @param stat  the stat
      * @param value the stat's value
      * @return the tooltip line
      */
-    private static Component stat(String stat, int value) {
-        MutableComponent name = Component.translatable("stat.slimewrestling." + stat);
-        return Component.translatable("tooltip.slimewrestling.stat", name, Component.literal(String.valueOf(value)).withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GRAY);
+    private static Component stat(SlimeStat stat, int value) {
+        Component shown = Component.translatable("tooltip.slimewrestling.stat_value", value, SlimeStats.MAX).withStyle(ChatFormatting.WHITE);
+        return Component.translatable("tooltip.slimewrestling.stat", stat.getDisplayName(), shown).withStyle(ChatFormatting.GRAY);
     }
 }

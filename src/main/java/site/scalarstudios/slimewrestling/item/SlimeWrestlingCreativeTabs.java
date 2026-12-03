@@ -29,6 +29,19 @@ public class SlimeWrestlingCreativeTabs {
                 stack.set(SlimeWrestlingComponents.SLIME_DATA.get(), SlimeData.DEFAULT.withHeritage(heritage));
                 event.accept(stack);
             }
+            event.accept(SlimeWrestlingItems.SLIME_SOUL.get());
+            event.accept(SlimeWrestlingItems.MAGMA_SOUL.get());
+            event.accept(SlimeWrestlingItems.SULFUR_SOUL.get());
+            event.accept(SlimeWrestlingItems.HEAVY_JELLY.get());
+            event.accept(SlimeWrestlingItems.FIZZY_JELLY.get());
+            event.accept(SlimeWrestlingItems.HEARTY_JELLY.get());
+            event.accept(SlimeWrestlingItems.SPRINGY_JELLY.get());
+            event.accept(SlimeWrestlingItems.SHARP_JELLY.get());
+            event.accept(SlimeWrestlingItems.PUFFY_JELLY.get());
+            event.accept(SlimeWrestlingItems.MELLOW_JELLY.get());
+            event.accept(SlimeWrestlingItems.ROCKY_JELLY.get());
+            event.accept(SlimeWrestlingItems.SLICK_JELLY.get());
+            event.accept(SlimeWrestlingItems.AIRY_JELLY.get());
         }
     }
 
