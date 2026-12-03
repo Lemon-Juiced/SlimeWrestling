@@ -62,13 +62,9 @@
 - Craft a soul surrounded by 8 Slimeballs to make a Wrestling Slime of its heritage
 - Souls only drop from fully grown cubes killed by a player, with a 20% chance (more with Looting)
 - Heritage doesn't affect stats, it only gives a slime a trait of its own
-- **Slime:** slowly regenerates health once it's been out of combat for a while, and is the easiest heritage to get
+- **Slime:** once it's been out of combat for 15 seconds, heals half a heart every 3 seconds, and is the easiest heritage to get
 - **Magma Cube:** immune to fire and lava
-- **Sulfur Cube:** bursts like a firework when defeated, damaging nearby slimes without breaking any blocks. A last resort that can drag the opponent down with it and force a draw
-
-## Planned
-- How long a Slime heritage slime must stay out of combat before it starts healing, and how fast it heals
-- How strong the Sulfur Cube's burst is
+- **Sulfur Cube:** bursts like a firework in its own color when defeated, without breaking any blocks. The burst hits its opponent and slimes of other colors nearby for twice its Attack damage (less toward the edge) and reaches further the bigger it is. A last resort that can drag the opponent down with it and force a draw
 
 ## License
 Slime Wrestling is licensed under the [MIT License](LICENSE.md).

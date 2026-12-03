@@ -36,6 +36,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.cubemob.AbstractCubeMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.component.FireworkExplosion;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -55,7 +56,10 @@ import site.scalarstudios.slimewrestling.slime.SlimeStat;
 import site.scalarstudios.slimewrestling.slime.SlimeStats;
 import site.scalarstudios.slimewrestling.slime.StatEffects;
 
+import it.unimi.dsi.fastutil.ints.IntList;
+
 import java.util.EnumSet;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -79,6 +83,19 @@ public class WrestlingSlime extends AbstractCubeMob {
     // Every wrestling slime is a medium (size 2) cube mob, then scaled up or down by its Size stat
     private static final int BASE_SIZE = 2;
 
+    // Tells clients to draw a Sulfur Cube heritage slime's burst (an entity event id vanilla doesn't use)
+    private static final byte SULFUR_BURST_EVENT = 100;
+
+    // How far a Sulfur Cube heritage slime's burst reaches past the slime's own width, and how hard it hits compared to
+    // the slime's normal attack
+    private static final double SULFUR_BURST_BASE_RADIUS = 2.0;
+    private static final float SULFUR_BURST_DAMAGE_MULTIPLIER = 2.0F;
+
+    // Slime heritage regeneration: after this long out of combat it heals HEAL_AMOUNT every HEAL_INTERVAL ticks
+    private static final int OUT_OF_COMBAT_TICKS = 15 * 20;
+    private static final int HEAL_INTERVAL = 3 * 20;
+    private static final float HEAL_AMOUNT = 1.0F;
+
     // How often a slime checks that its owner still has its item, in ticks
     private static final int LINK_CHECK_INTERVAL = 20;
 
@@ -87,6 +104,9 @@ public class WrestlingSlime extends AbstractCubeMob {
 
     // The player whose Wrestling Slime item this slime came from
     private @Nullable UUID owner;
+
+    // The last tick this slime was in combat (had a target, took damage or dealt damage)
+    private int lastCombatTick;
 
     public WrestlingSlime(EntityType<? extends WrestlingSlime> type, Level level) {
         super(type, level);
@@ -145,6 +165,7 @@ public class WrestlingSlime extends AbstractCubeMob {
     protected void dealDamage(LivingEntity target) {
         if (target == this.getTarget()) {
             super.dealDamage(target);
+            this.lastCombatTick = this.tickCount;
         }
     }
 
@@ -251,6 +272,9 @@ public class WrestlingSlime extends AbstractCubeMob {
     @Override
     public void tick() {
         super.tick();
+        if (!this.level().isClientSide() && this.isAlive()) {
+            this.tickRegeneration();
+        }
         // A slime whose owner is offline, or no longer has its item, has nowhere to return to, so it removes itself
         // instead of lingering as a second copy. This mostly catches slimes that were in unloaded chunks when they were
         // recalled, since everything else recalls the slime directly
@@ -260,6 +284,33 @@ public class WrestlingSlime extends AbstractCubeMob {
                 this.discard();
             }
         }
+    }
+
+    /**
+     * Slime heritage slowly regenerates once it's been out of combat for a while: after 15 seconds without a target,
+     * taking damage or dealing damage, it heals half a heart every 3 seconds
+     */
+    private void tickRegeneration() {
+        if (this.getTarget() != null) {
+            this.lastCombatTick = this.tickCount;
+        }
+        if (this.getHeritage() != Heritage.SLIME || this.getHealth() >= this.getMaxHealth()) {
+            return;
+        }
+        int outOfCombat = this.tickCount - this.lastCombatTick;
+        if (outOfCombat >= OUT_OF_COMBAT_TICKS && (outOfCombat - OUT_OF_COMBAT_TICKS) % HEAL_INTERVAL == 0) {
+            this.heal(HEAL_AMOUNT);
+        }
+    }
+
+    // Taking damage counts as being in combat
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        boolean hurt = super.hurtServer(level, source, damage);
+        if (hurt) {
+            this.lastCombatTick = this.tickCount;
+        }
+        return hurt;
     }
 
     /**
@@ -276,17 +327,69 @@ public class WrestlingSlime extends AbstractCubeMob {
     }
 
     /**
-     * Sends a defeated slime back into its owner's item
+     * Sends a defeated slime back into its owner's item, and makes a Sulfur Cube heritage slime burst
      */
     @Override
     public void die(DamageSource source) {
+        // Only react to the death itself, not to die being called again on a slime that's already dying
+        boolean alreadyDead = this.dead;
         super.die(source);
+        if (alreadyDead || this.level().isClientSide()) {
+            return;
+        }
+
         ServerPlayer owner = this.getOnlineOwner();
         if (owner != null) {
             ItemStack stack = WrestlingSlimeItem.findLinkedStack(owner, this.getUUID());
             if (stack != null) {
                 WrestlingSlimeItem.storeSlime(stack, this);
             }
+        }
+
+        if (this.getHeritage() == Heritage.SULFUR_CUBE && this.level() instanceof ServerLevel level) {
+            this.sulfurBurst(level);
+        }
+    }
+
+    /**
+     * Bursts like a firework: damages the slime's enemies nearby (its target, and slimes of other colors) without
+     * breaking any blocks or hurting its owner or allies. The damage is twice the slime's Attack damage, falling off to
+     * half at the edge of the burst, and the burst grows with the slime's Size. A last resort that can drag the opponent
+     * down with it and force a draw.
+     *
+     * @param level the level the slime is in
+     */
+    private void sulfurBurst(ServerLevel level) {
+        double radius = SULFUR_BURST_BASE_RADIUS + this.getBbWidth();
+        float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * SULFUR_BURST_DAMAGE_MULTIPLIER;
+        LivingEntity target = this.getTarget();
+        DamageSource burst = this.damageSources().explosion(this, this);
+
+        for (LivingEntity nearby : level.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(radius))) {
+            double distance = nearby.distanceTo(this);
+            boolean enemy = nearby == target || nearby instanceof WrestlingSlime;
+            if (nearby == this || !nearby.isAlive() || distance > radius || !enemy || !this.canAttack(nearby)) {
+                continue;
+            }
+            float falloff = (float) (1.0 - 0.5 * distance / radius);
+            if (nearby.hurtServer(level, burst, damage * falloff)) {
+                // Knock it away from the burst
+                nearby.knockback(0.6 * falloff, this.getX() - nearby.getX(), this.getZ() - nearby.getZ(), burst, damage * falloff);
+            }
+        }
+
+        // The firework itself is drawn (and heard) on the clients, see handleEntityEvent
+        level.broadcastEntityEvent(this, SULFUR_BURST_EVENT);
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (id == SULFUR_BURST_EVENT) {
+            // A firework in the slime's own color, fading to white
+            FireworkExplosion explosion = new FireworkExplosion(FireworkExplosion.Shape.LARGE_BALL, IntList.of(this.getColor().getFireworkColor()), IntList.of(0xFFFFFF), false, true);
+            this.level().createFireworks(this.getX(), this.getY() + this.getBbHeight() / 2.0, this.getZ(), 0.0, 0.0, 0.0, List.of(explosion), true);
+        } else {
+            super.handleEntityEvent(id);
         }
     }
 
