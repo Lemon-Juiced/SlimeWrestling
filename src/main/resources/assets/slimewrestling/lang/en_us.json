@@ -1,2 +1,25 @@
 {
+  "itemGroup.slimewrestling": "Slime Wrestling",
+
+  "item.slimewrestling.wrestling_slime": "Wrestling Slime",
+  "item.slimewrestling.wrestling_slime.already_deployed": "This slime is already deployed, Shift + Right Click to recall it",
+  "entity.slimewrestling.wrestling_slime": "Wrestling Slime",
+
+  "heritage.slimewrestling.slime": "Slime",
+  "heritage.slimewrestling.magma_cube": "Magma Cube",
+  "heritage.slimewrestling.sulfur_cube": "Sulfur Cube",
+
+  "stat.slimewrestling.size": "Size",
+  "stat.slimewrestling.bounce": "Bounce",
+  "stat.slimewrestling.attack": "Attack",
+  "stat.slimewrestling.vitality": "Vitality",
+  "stat.slimewrestling.speed": "Speed",
+
+  "tooltip.slimewrestling.color": "Color: %s",
+  "tooltip.slimewrestling.heritage": "Heritage: %s",
+  "tooltip.slimewrestling.stats": "Stats:",
+  "tooltip.slimewrestling.stat": "  %s: %s",
+  "tooltip.slimewrestling.deployed": "Deployed",
+  "tooltip.slimewrestling.deploy": "Right Click a block to deploy",
+  "tooltip.slimewrestling.recall": "Shift + Right Click to recall"
 }
