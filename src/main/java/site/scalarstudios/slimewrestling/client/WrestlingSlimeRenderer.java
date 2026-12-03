@@ -13,20 +13,23 @@ import site.scalarstudios.slimewrestling.entity.WrestlingSlime;
 
 /**
  * Draws a Wrestling Slime with the vanilla slime model and a grayscale texture, tinted by its dye color using
- * the softer slime palette in SlimeColors. Both the inner body and the outer jelly are tinted.
+ * the softer slime palette in SlimeColors. Both the inner body and the outer jelly are tinted. Racing Slimes also
+ * wear goggles and a saddle, see RacingGearLayer.
  */
 public class WrestlingSlimeRenderer extends AbstractCubeMobRenderer<WrestlingSlime, WrestlingSlimeRenderState, SlimeModel> {
-    public static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(SlimeWrestling.MODID, "textures/entity/slime/slime.png");
+    public static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(SlimeWrestling.MODID, "textures/entity/slime/wrestling_slime.png");
 
     public WrestlingSlimeRenderer(EntityRendererProvider.Context context) {
         super(context, new SlimeModel(context.bakeLayer(ModelLayers.SLIME)));
         this.addLayer(new WrestlingSlimeOuterLayer(this, context.getModelSet()));
+        this.addLayer(new RacingGearLayer(this, context.getModelSet()));
     }
 
     @Override
     public void extractRenderState(WrestlingSlime entity, WrestlingSlimeRenderState state, float partialTicks) {
         super.extractRenderState(entity, state, partialTicks);
         state.color = SlimeColors.get(entity.getColor());
+        state.racing = entity.isRacing();
     }
 
     @Override

@@ -9,7 +9,10 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterConditionalItemModelPropertyEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import site.scalarstudios.slimewrestling.client.IsRacingProperty;
+import site.scalarstudios.slimewrestling.client.RacingGearLayer;
 import site.scalarstudios.slimewrestling.client.SlimeColorTint;
 import site.scalarstudios.slimewrestling.client.SlimeParticleProvider;
 import site.scalarstudios.slimewrestling.client.WrestlingSlimeRenderer;
@@ -36,6 +39,16 @@ public class SlimeWrestlingClient {
     }
 
     /**
+     * Registers the model for the goggles and saddle a Racing Slime wears
+     *
+     * @param event the event to register model layers with
+     */
+    @SubscribeEvent
+    static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(RacingGearLayer.LAYER, RacingGearLayer::createLayer);
+    }
+
+    /**
      * Registers the Wrestling Slime's landing splat, which uses the grayscale sprite in particles/slime.json
      *
      * @param event the event to register particle providers with
@@ -43,6 +56,16 @@ public class SlimeWrestlingClient {
     @SubscribeEvent
     static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(SlimeWrestlingParticles.SLIME.get(), SlimeParticleProvider::new);
+    }
+
+    /**
+     * Registers the item model property that adds goggles to a Racing Slime's item
+     *
+     * @param event the event to register conditional item model properties with
+     */
+    @SubscribeEvent
+    static void registerConditionalItemModelProperties(RegisterConditionalItemModelPropertyEvent event) {
+        event.register(Identifier.fromNamespaceAndPath(SlimeWrestling.MODID, "racing"), IsRacingProperty.MAP_CODEC);
     }
 
     /**

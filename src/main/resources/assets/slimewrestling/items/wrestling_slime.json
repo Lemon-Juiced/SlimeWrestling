@@ -1,11 +1,24 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "slimewrestling:item/wrestling_slime",
-    "tints": [
-      {
-        "type": "slimewrestling:slime_color"
-      }
-    ]
+    "type": "minecraft:condition",
+    "property": "slimewrestling:racing",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "slimewrestling:item/racing_slime",
+      "tints": [
+        {
+          "type": "slimewrestling:slime_color"
+        }
+      ]
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "slimewrestling:item/wrestling_slime",
+      "tints": [
+        {
+          "type": "slimewrestling:slime_color"
+        }
+      ]
+    }
   }
 }
