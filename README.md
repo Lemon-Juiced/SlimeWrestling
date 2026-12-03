@@ -18,8 +18,9 @@
 - Each slime can only be out once at a time, with a short cooldown between deploying and recalling
 - A slime is only out while you're online and its item is in your inventory: logging out, dying, dropping the item or putting it in a container recalls the slime first
 - Slimes that aren't deployed can be stored and traded like any other item
-- Behave like pets: neutral until provoked, and they don't wander off or attack you
-- Won't fight slimes of their own color, but anything else is fair game
+- Attack any slime of a different color on sight, but never slimes of their own color
+- Behave like pets otherwise: neutral until provoked, they fight back when hurt, turn on anything that hurts you, join in on whatever you attack, and never attack you
+- Loosely follow you around, hopping back over when they stray too far
 - When a slime is defeated it goes back into its item, keeping its stats and color, ready to be deployed again
 
 ### Stats

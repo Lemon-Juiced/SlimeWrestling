@@ -12,15 +12,23 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.cubemob.AbstractCubeMob;
 import net.minecraft.world.entity.player.Player;
@@ -31,6 +39,8 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
+import site.scalarstudios.slimewrestling.entity.goal.AssistOwnerGoal;
+import site.scalarstudios.slimewrestling.entity.goal.DefendOwnerGoal;
 import site.scalarstudios.slimewrestling.item.WrestlingSlimeItem;
 import site.scalarstudios.slimewrestling.item.component.SlimeWrestlingComponents;
 import site.scalarstudios.slimewrestling.particle.SlimeWrestlingParticles;
@@ -39,6 +49,7 @@ import site.scalarstudios.slimewrestling.slime.SlimeColors;
 import site.scalarstudios.slimewrestling.slime.SlimeData;
 import site.scalarstudios.slimewrestling.slime.SlimeStats;
 
+import java.util.EnumSet;
 import java.util.UUID;
 
 /**
@@ -50,7 +61,10 @@ import java.util.UUID;
  * and still has its item; otherwise it removes itself, so a slime can never be out twice. Anything that changes while
  * it's out (like its color) is written to the item straight away, so nothing is lost when that happens.
  *
- * For now it only hops around peacefully: it never targets or damages anything. Fighting and teams come later.
+ * A slime's color is its team. It attacks any slime of a different color it sees, and like a pet it fights back when
+ * hurt, turns on anything that hurts its owner, joins in on whatever its owner attacks, and loosely follows its owner
+ * around. It never attacks its owner or slimes of its own color, and only damages the thing it's fighting, by bumping
+ * into it.
  */
 public class WrestlingSlime extends AbstractCubeMob {
     private static final EntityDataAccessor<Byte> DATA_COLOR = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.BYTE);
@@ -58,6 +72,9 @@ public class WrestlingSlime extends AbstractCubeMob {
 
     // Every wrestling slime is this size until the Size stat is hooked up
     private static final int PLACEHOLDER_SIZE = 2;
+
+    // Placeholder health (10 hearts) until the Vitality stat is hooked up, so fights last more than a couple of hits
+    private static final double PLACEHOLDER_MAX_HEALTH = 20.0;
 
     // How often a slime checks that its owner still has its item, in ticks
     private static final int LINK_CHECK_INTERVAL = 20;
@@ -83,16 +100,63 @@ public class WrestlingSlime extends AbstractCubeMob {
         entityData.define(DATA_HERITAGE, (byte) Heritage.SLIME.ordinal());
     }
 
-    // No fighting yet
+    // Hop after the target (jumping more often while fighting), otherwise hop back toward the owner when it strays
     @Override
-    protected void addBehaviourGoals() {}
+    protected void addBehaviourGoals() {
+        this.goalSelector.addGoal(2, new CubeMobAttackGoal(this));
+        this.goalSelector.addGoal(3, new FollowOwnerGoal(this));
+    }
 
     @Override
-    protected void addTargetingGoals() {}
+    protected void addTargetingGoals() {
+        // Fight back when hurt, defend the owner, help the owner, then go after slimes of other colors
+        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        this.targetSelector.addGoal(2, new DefendOwnerGoal(this));
+        this.targetSelector.addGoal(3, new AssistOwnerGoal(this));
+        this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, WrestlingSlime.class, true, (target, level) -> target instanceof WrestlingSlime other && other.getColor() != this.getColor()));
+    }
 
+    /**
+     * Slimes never fight their owner or slimes of their own color. This also makes them drop a target that's dyed to
+     * their color mid-fight.
+     */
+    @Override
+    public boolean canAttack(LivingEntity target) {
+        if (this.owner != null && this.owner.equals(target.getUUID())) {
+            return false;
+        }
+        if (target instanceof WrestlingSlime other && other.getColor() == this.getColor()) {
+            return false;
+        }
+        return super.canAttack(target);
+    }
+
+    // Only deals damage while it has something to fight
     @Override
     protected boolean canDealDamage() {
-        return false;
+        return this.isEffectiveAi() && this.getTarget() != null && this.getTarget().isAlive();
+    }
+
+    // Only hurts the thing it's fighting, never a bystander it bumps into
+    @Override
+    protected void dealDamage(LivingEntity target) {
+        if (target == this.getTarget()) {
+            super.dealDamage(target);
+        }
+    }
+
+    // Vanilla slimes only hurt players and iron golems by touching them, so hurt any other target the same way
+    @Override
+    public void push(Entity entity) {
+        super.push(entity);
+        if (entity == this.getTarget() && !(entity instanceof IronGolem) && this.canDealDamage()) {
+            this.dealDamage((LivingEntity) entity);
+        }
+    }
+
+    @Override
+    protected void setCubeMobHealth(int actualSize) {
+        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(PLACEHOLDER_MAX_HEALTH);
     }
 
     public DyeColor getColor() {
@@ -144,7 +208,7 @@ public class WrestlingSlime extends AbstractCubeMob {
      *
      * @return the owner, or null if there isn't one or they're offline
      */
-    private @Nullable ServerPlayer getOnlineOwner() {
+    public @Nullable ServerPlayer getOnlineOwner() {
         if (this.owner == null || !(this.level() instanceof ServerLevel level)) {
             return null;
         }
@@ -286,5 +350,56 @@ public class WrestlingSlime extends AbstractCubeMob {
     @Override
     protected SoundEvent getJumpSound() {
         return this.isTiny() ? SoundEvents.SLIME_JUMP_SMALL : SoundEvents.SLIME_JUMP;
+    }
+
+    /**
+     * Loosely follows the owner: once the slime strays too far it hops back toward them until it's close again, then
+     * goes back to wandering. It only turns the slime, the vanilla cube mob goals keep it hopping. It doesn't teleport,
+     * so a slime left far behind stays there until it's recalled.
+     */
+    private static class FollowOwnerGoal extends Goal {
+        // Starts following past this distance, and stops once it's back within the closer one
+        private static final double START_DISTANCE = 10.0;
+        private static final double STOP_DISTANCE = 4.0;
+
+        private final WrestlingSlime slime;
+        private @Nullable ServerPlayer owner;
+
+        FollowOwnerGoal(WrestlingSlime slime) {
+            this.slime = slime;
+            this.setFlags(EnumSet.of(Goal.Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (this.slime.getTarget() != null || !(this.slime.getMoveControl() instanceof CubeMobMoveControl)) {
+                return false;
+            }
+            ServerPlayer owner = this.slime.getOnlineOwner();
+            if (owner == null || owner.level() != this.slime.level() || owner.isSpectator() || this.slime.distanceToSqr(owner) < START_DISTANCE * START_DISTANCE) {
+                return false;
+            }
+            this.owner = owner;
+            return true;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return this.owner != null && this.owner.isAlive() && this.owner.level() == this.slime.level() && this.slime.getTarget() == null
+                    && this.slime.distanceToSqr(this.owner) > STOP_DISTANCE * STOP_DISTANCE;
+        }
+
+        @Override
+        public void stop() {
+            this.owner = null;
+        }
+
+        @Override
+        public void tick() {
+            if (this.owner != null && this.slime.getMoveControl() instanceof CubeMobMoveControl<?> moveControl) {
+                float yRot = (float) (Mth.atan2(this.owner.getZ() - this.slime.getZ(), this.owner.getX() - this.slime.getX()) * Mth.RAD_TO_DEG) - 90.0F;
+                moveControl.setDirection(yRot, false);
+            }
+        }
     }
 }
