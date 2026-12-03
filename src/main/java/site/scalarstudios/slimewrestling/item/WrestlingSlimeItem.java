@@ -200,6 +200,8 @@ public class WrestlingSlimeItem extends Item {
             return InteractionResult.FAIL;
         }
 
+        // Every deploy starts at full health
+        slime.setHealth(slime.getMaxHealth());
         stack.set(SlimeWrestlingComponents.DEPLOYED_SLIME.get(), slime.getUUID());
         if (player != null) {
             player.getCooldowns().addCooldown(stack, COOLDOWN_TICKS);

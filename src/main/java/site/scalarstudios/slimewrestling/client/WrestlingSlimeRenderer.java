@@ -5,6 +5,7 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.monster.slime.SlimeModel;
 import net.minecraft.client.renderer.entity.AbstractCubeMobRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.SlimeRenderState;
 import net.minecraft.resources.Identifier;
 import site.scalarstudios.slimewrestling.slime.SlimeColors;
 import site.scalarstudios.slimewrestling.SlimeWrestling;
@@ -31,6 +32,12 @@ public class WrestlingSlimeRenderer extends AbstractCubeMobRenderer<WrestlingSli
     @Override
     protected int getModelTint(WrestlingSlimeRenderState state) {
         return state.color;
+    }
+
+    // The vanilla cube mob shadow ignores scale, so grow and shrink it with the Size stat too
+    @Override
+    protected float getShadowRadius(SlimeRenderState state) {
+        return super.getShadowRadius(state) * state.scale;
     }
 
     @Override

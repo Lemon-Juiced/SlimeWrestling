@@ -53,6 +53,7 @@ import site.scalarstudios.slimewrestling.slime.SlimeColors;
 import site.scalarstudios.slimewrestling.slime.SlimeData;
 import site.scalarstudios.slimewrestling.slime.SlimeStat;
 import site.scalarstudios.slimewrestling.slime.SlimeStats;
+import site.scalarstudios.slimewrestling.slime.StatEffects;
 
 import java.util.EnumSet;
 import java.util.UUID;
@@ -75,11 +76,8 @@ public class WrestlingSlime extends AbstractCubeMob {
     private static final EntityDataAccessor<Byte> DATA_COLOR = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_HERITAGE = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.BYTE);
 
-    // Every wrestling slime is this size until the Size stat is hooked up
-    private static final int PLACEHOLDER_SIZE = 2;
-
-    // Placeholder health (10 hearts) until the Vitality stat is hooked up, so fights last more than a couple of hits
-    private static final double PLACEHOLDER_MAX_HEALTH = 20.0;
+    // Every wrestling slime is a medium (size 2) cube mob, then scaled up or down by its Size stat
+    private static final int BASE_SIZE = 2;
 
     // How often a slime checks that its owner still has its item, in ticks
     private static final int LINK_CHECK_INTERVAL = 20;
@@ -165,9 +163,32 @@ public class WrestlingSlime extends AbstractCubeMob {
         return 0;
     }
 
+    // Health comes from the Vitality stat, not the cube size
     @Override
     protected void setCubeMobHealth(int actualSize) {
-        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(PLACEHOLDER_MAX_HEALTH);
+        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(StatEffects.maxHealth(this.stats.vitality()));
+    }
+
+    // Setting the cube size resets movement speed (and health), so put the stats back on top of it
+    @Override
+    public void setSize(int size, boolean updateHealth) {
+        super.setSize(size, updateHealth);
+        this.applyStats();
+    }
+
+    /**
+     * Turns the slime's stats into its attributes: Size scales it, Bounce sets how high it jumps, Speed how fast it
+     * moves, Vitality its maximum health and Attack how hard it hits. See StatEffects for the numbers.
+     */
+    private void applyStats() {
+        this.getAttribute(Attributes.SCALE).setBaseValue(StatEffects.scale(this.stats.size()));
+        this.getAttribute(Attributes.JUMP_STRENGTH).setBaseValue(StatEffects.jumpStrength(this.stats.bounce()));
+        this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(StatEffects.movementSpeed(this.stats.speed()));
+        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(StatEffects.maxHealth(this.stats.vitality()));
+        this.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(StatEffects.attackDamage(this.stats.attack()));
+        if (this.getHealth() > this.getMaxHealth()) {
+            this.setHealth(this.getMaxHealth());
+        }
     }
 
     public DyeColor getColor() {
@@ -204,6 +225,7 @@ public class WrestlingSlime extends AbstractCubeMob {
         this.setColor(data.color());
         this.entityData.set(DATA_HERITAGE, (byte) data.heritage().ordinal());
         this.stats = data.stats();
+        this.applyStats();
     }
 
     public @Nullable UUID getOwner() {
@@ -321,6 +343,7 @@ public class WrestlingSlime extends AbstractCubeMob {
         }
 
         this.stats = this.stats.shift(up, down);
+        this.applyStats();
         this.syncToItem();
         stack.consume(1, player);
 
@@ -364,7 +387,7 @@ public class WrestlingSlime extends AbstractCubeMob {
 
     @Override
     protected void setSpawnSize(ServerLevelAccessor level, DifficultyInstance difficulty) {
-        this.setSize(PLACEHOLDER_SIZE, true);
+        this.setSize(BASE_SIZE, true);
     }
 
     @Override

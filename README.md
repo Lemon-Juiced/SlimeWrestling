@@ -24,13 +24,13 @@
 - When a slime is defeated it goes back into its item, keeping its stats and color, ready to be deployed again
 
 ### Stats
-| Stat | What it does | High | Low |
-|---|---|---|---|
-| **Size** | Physical size, collision box and mass | Pushes smaller slimes around | Harder to hit and easier to move |
-| **Bounce** | Jumping power and how often it jumps | Jumps often and travels far, lands harder | Stays grounded and moves steadily |
-| **Attack** | Damage dealt on impact, and knockback | Hits hard | Wins by outlasting the opponent |
-| **Vitality** | Maximum health and natural durability | Takes a lot of punishment | Goes down fast |
-| **Speed** | Horizontal movement speed | Chases opponents and dodges attacks | Slow, but can focus on powerful hits |
+| Stat | What it does | At 0 | At 5 | At 10 |
+|---|---|---|---|---|
+| **Size** | How big the slime is | Half size | Normal size | 1.5x size |
+| **Bounce** | How high it jumps | About 1.25 blocks | About 2.2 blocks | About 3.3 blocks |
+| **Speed** | How fast it moves | Slow | A medium slime's speed | Fast |
+| **Vitality** | Maximum health | 5 hearts | 10 hearts | 15 hearts |
+| **Attack** | How hard it hits | Half a heart | 1.5 hearts | 2.5 hearts |
 
 ### Trade-offs
 - Every stat goes from 0 to 10, and every slime starts at 5 in all of them
@@ -67,7 +67,6 @@
 - **Sulfur Cube:** bursts like a firework when defeated, damaging nearby slimes without breaking any blocks. A last resort that can drag the opponent down with it and force a draw
 
 ## Planned
-- What each stat point is actually worth in a fight (stats are tracked but don't affect slimes yet)
 - How long a Slime heritage slime must stay out of combat before it starts healing, and how fast it heals
 - How strong the Sulfur Cube's burst is
 
