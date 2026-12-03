@@ -744,6 +744,12 @@ public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJum
         return InteractionResult.SUCCESS_SERVER;
     }
 
+    // A saddled slime is called a Racing Slime everywhere its name shows up (the Slime Lens, Jade, death messages...)
+    @Override
+    protected Component getTypeName() {
+        return this.isRacing() ? Component.translatable("entity.slimewrestling.racing_slime") : super.getTypeName();
+    }
+
     // Only a Racing Slime's rider steers it
     @Override
     public @Nullable LivingEntity getControllingPassenger() {
