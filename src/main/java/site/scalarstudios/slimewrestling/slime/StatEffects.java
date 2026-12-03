@@ -9,9 +9,25 @@ package site.scalarstudios.slimewrestling.slime;
  * - Speed: how fast it moves
  * - Vitality: its maximum health, from 5 to 15 hearts
  * - Attack: how much damage each hit deals, from half a heart to 2.5 hearts
+ *
+ * Racing Slimes use Speed and Bounce differently while ridden, see ridingSpeed and RACING_JUMP_MULTIPLIER.
  */
 public final class StatEffects {
+    // How much harder a fully charged jump is than a Racing Slime's normal jump
+    public static final float RACING_JUMP_MULTIPLIER = 1.4F;
+
     private StatEffects() {}
+
+    /**
+     * Gets how fast a Racing Slime goes while ridden. Ridden speed works differently from a mob's own movement speed,
+     * so it has its own scale: 5 is about as fast as an average horse.
+     *
+     * @param speed the Speed stat
+     * @return the ridden speed, 0.12 to 0.37
+     */
+    public static float ridingSpeed(int speed) {
+        return 0.12F + 0.025F * speed;
+    }
 
     /**
      * Gets how much bigger or smaller the slime is than normal

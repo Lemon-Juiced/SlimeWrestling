@@ -35,6 +35,9 @@ public class SlimeWrestlingItems {
     public static final DeferredItem<StatJellyItem> SLICK_JELLY = jelly("slick_jelly", SlimeStat.SPEED, SlimeStat.BOUNCE);
     public static final DeferredItem<StatJellyItem> AIRY_JELLY = jelly("airy_jelly", SlimeStat.BOUNCE, SlimeStat.SIZE);
 
+    // Saddle Jelly, turns a Wrestling Slime into a Racing Slime
+    public static final DeferredItem<SaddleJellyItem> SADDLE_JELLY = ITEMS.registerItem("saddle_jelly", SaddleJellyItem::new);
+
     private static DeferredItem<StatJellyItem> jelly(String name, SlimeStat up, SlimeStat down) {
         return ITEMS.registerItem(name, properties -> new StatJellyItem(up, down, properties));
     }

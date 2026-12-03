@@ -25,6 +25,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -42,9 +43,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.Tags;
 import org.jspecify.annotations.Nullable;
 import site.scalarstudios.slimewrestling.entity.goal.AssistOwnerGoal;
 import site.scalarstudios.slimewrestling.entity.goal.DefendOwnerGoal;
+import site.scalarstudios.slimewrestling.item.SaddleJellyItem;
+import site.scalarstudios.slimewrestling.item.SlimeWrestlingItems;
 import site.scalarstudios.slimewrestling.item.StatJellyItem;
 import site.scalarstudios.slimewrestling.item.WrestlingSlimeItem;
 import site.scalarstudios.slimewrestling.item.component.SlimeWrestlingComponents;
@@ -75,10 +81,19 @@ import java.util.UUID;
  * hurt, turns on anything that hurts its owner, joins in on whatever its owner attacks, and loosely follows its owner
  * around. It never attacks its owner or slimes of its own color, and only damages the thing it's fighting, by bumping
  * into it.
+ *
+ * A Saddle Jelly turns it into a Racing Slime instead: it stops fighting (and other slimes leave it alone), and its
+ * owner can ride it. It hops along while ridden, and holding Space charges a bigger jump like a horse. Shears take the
+ * saddle off again.
  */
-public class WrestlingSlime extends AbstractCubeMob {
+public class WrestlingSlime extends AbstractCubeMob implements PlayerRideableJumping {
     private static final EntityDataAccessor<Byte> DATA_COLOR = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> DATA_HERITAGE = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Boolean> DATA_RACING = SynchedEntityData.defineId(WrestlingSlime.class, EntityDataSerializers.BOOLEAN);
+
+    // While ridden, a Racing Slime hops along on its own every HOP_INTERVAL ticks, this high
+    private static final int HOP_INTERVAL = 8;
+    private static final double HOP_POWER = 0.25;
 
     // Every wrestling slime is a medium (size 2) cube mob, then scaled up or down by its Size stat
     private static final int BASE_SIZE = 2;
@@ -108,6 +123,10 @@ public class WrestlingSlime extends AbstractCubeMob {
     // The last tick this slime was in combat (had a target, took damage or dealt damage)
     private int lastCombatTick;
 
+    // How charged the rider's jump is (0 when there's no jump waiting), and when the slime can next hop while ridden
+    private float playerJumpPendingScale;
+    private int hopCooldown;
+
     public WrestlingSlime(EntityType<? extends WrestlingSlime> type, Level level) {
         super(type, level);
     }
@@ -121,6 +140,7 @@ public class WrestlingSlime extends AbstractCubeMob {
         super.defineSynchedData(entityData);
         entityData.define(DATA_COLOR, (byte) SlimeData.DEFAULT_COLOR.getId());
         entityData.define(DATA_HERITAGE, (byte) Heritage.SLIME.ordinal());
+        entityData.define(DATA_RACING, false);
     }
 
     // Hop after the target (jumping more often while fighting), otherwise hop back toward the owner when it strays
@@ -140,11 +160,14 @@ public class WrestlingSlime extends AbstractCubeMob {
     }
 
     /**
-     * Slimes never fight their owner or slimes of their own color. This also makes them drop a target that's dyed to
-     * their color mid-fight.
+     * Slimes never fight their owner or slimes of their own color, and Racing Slimes never fight at all (or get fought).
+     * This also makes them drop a target that's dyed to their color mid-fight.
      */
     @Override
     public boolean canAttack(LivingEntity target) {
+        if (this.isRacing() || (target instanceof WrestlingSlime other && other.isRacing())) {
+            return false;
+        }
         if (this.owner != null && this.owner.equals(target.getUUID())) {
             return false;
         }
@@ -233,8 +256,26 @@ public class WrestlingSlime extends AbstractCubeMob {
      *
      * @return the slime's data
      */
+    public boolean isRacing() {
+        return this.entityData.get(DATA_RACING);
+    }
+
+    /**
+     * Saddles or unsaddles the slime. A Racing Slime drops whatever it was fighting.
+     *
+     * @param racing true to make it a Racing Slime
+     */
+    public void setRacing(boolean racing) {
+        this.entityData.set(DATA_RACING, racing);
+        if (racing) {
+            this.setTarget(null);
+        } else {
+            this.ejectPassengers();
+        }
+    }
+
     public SlimeData getSlimeData() {
-        return new SlimeData(this.getColor(), this.getHeritage(), this.stats);
+        return new SlimeData(this.getColor(), this.getHeritage(), this.stats, this.isRacing());
     }
 
     /**
@@ -245,6 +286,7 @@ public class WrestlingSlime extends AbstractCubeMob {
     public void setSlimeData(SlimeData data) {
         this.setColor(data.color());
         this.entityData.set(DATA_HERITAGE, (byte) data.heritage().ordinal());
+        this.entityData.set(DATA_RACING, data.racing());
         this.stats = data.stats();
         this.applyStats();
     }
@@ -394,13 +436,23 @@ public class WrestlingSlime extends AbstractCubeMob {
     }
 
     /**
-     * Feeds the slime a Jelly or dyes it (like a sheep) when it's right clicked with one
+     * Handles right clicking the slime: feeding it a Jelly, saddling it with a Saddle Jelly, unsaddling it with Shears,
+     * dyeing it (like a sheep), or riding it if it's a Racing Slime
      */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (stack.getItem() instanceof StatJellyItem jelly && this.isAlive()) {
+        if (!this.isAlive()) {
+            return super.mobInteract(player, hand);
+        }
+        if (stack.getItem() instanceof StatJellyItem jelly) {
             return this.feed(player, stack, jelly);
+        }
+        if (stack.getItem() instanceof SaddleJellyItem) {
+            return this.saddle(player, stack);
+        }
+        if (this.isRacing() && stack.is(Tags.Items.TOOLS_SHEAR)) {
+            return this.unsaddle(player, stack, hand);
         }
         DyeColor dye = stack.get(DataComponents.DYE);
         if (dye != null && this.isAlive() && this.getColor() != dye) {
@@ -412,7 +464,185 @@ public class WrestlingSlime extends AbstractCubeMob {
             }
             return InteractionResult.SUCCESS;
         }
+        if (this.isRacing() && !player.isSecondaryUseActive() && !this.isVehicle()) {
+            return this.mount(player);
+        }
         return super.mobInteract(player, hand);
+    }
+
+    /**
+     * Checks that a player is allowed to change or ride this slime, telling them if they aren't
+     *
+     * @param player the player
+     * @return true if they're the owner (or the slime has none)
+     */
+    private boolean checkOwner(Player player) {
+        if (this.owner != null && !this.owner.equals(player.getUUID())) {
+            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.not_owner").withStyle(ChatFormatting.RED));
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Saddles the slime with a Saddle Jelly, turning it into a Racing Slime. The Jelly isn't used up if it's already one.
+     *
+     * @param player the player saddling it
+     * @param stack  the Saddle Jelly
+     * @return the result of the interaction
+     */
+    private InteractionResult saddle(Player player, ItemStack stack) {
+        // The owner isn't synced, so the client leaves the checks to the server
+        if (this.level().isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (!this.checkOwner(player)) {
+            return InteractionResult.FAIL;
+        }
+        if (this.isRacing()) {
+            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.already_racing").withStyle(ChatFormatting.RED));
+            return InteractionResult.FAIL;
+        }
+        this.setRacing(true);
+        this.syncToItem();
+        stack.consume(1, player);
+        this.level().playSound(null, this, SoundEvents.HORSE_SADDLE.value(), SoundSource.NEUTRAL, 1.0F, 1.2F);
+        player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.saddled").withStyle(ChatFormatting.GREEN));
+        return InteractionResult.SUCCESS_SERVER;
+    }
+
+    /**
+     * Takes the saddle off a Racing Slime with Shears, turning it back into a Wrestling Slime and giving the Saddle Jelly
+     * back
+     *
+     * @param player the player unsaddling it
+     * @param shears the Shears
+     * @param hand   the hand holding the Shears
+     * @return the result of the interaction
+     */
+    private InteractionResult unsaddle(Player player, ItemStack shears, InteractionHand hand) {
+        if (this.level().isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (!this.checkOwner(player)) {
+            return InteractionResult.FAIL;
+        }
+        this.setRacing(false);
+        this.syncToItem();
+        shears.hurtAndBreak(1, player, hand.asEquipmentSlot());
+        ItemStack saddle = new ItemStack(SlimeWrestlingItems.SADDLE_JELLY.get());
+        if (!player.getInventory().add(saddle) && this.level() instanceof ServerLevel level) {
+            player.spawnAtLocation(level, saddle);
+        }
+        this.level().playSound(null, this, SoundEvents.SADDLE_UNEQUIP.value(), SoundSource.NEUTRAL, 1.0F, 1.2F);
+        return InteractionResult.SUCCESS_SERVER;
+    }
+
+    /**
+     * Lets the owner climb onto a Racing Slime
+     *
+     * @param player the player
+     * @return the result of the interaction
+     */
+    private InteractionResult mount(Player player) {
+        if (this.level().isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (!this.checkOwner(player)) {
+            return InteractionResult.FAIL;
+        }
+        player.startRiding(this);
+        return InteractionResult.SUCCESS_SERVER;
+    }
+
+    // Only a Racing Slime's rider steers it
+    @Override
+    public @Nullable LivingEntity getControllingPassenger() {
+        return this.isRacing() && this.getFirstPassenger() instanceof Player rider ? rider : super.getControllingPassenger();
+    }
+
+    /**
+     * Steers the slime with the rider: it faces where they look, hops along on its own while moving, and does the rider's
+     * charged jump when it lands. This runs on the rider's client, which is in charge of the slime's movement.
+     */
+    @Override
+    protected void tickRidden(Player controller, Vec3 riddenInput) {
+        super.tickRidden(controller, riddenInput);
+        this.setRot(controller.getYRot(), 0.0F);
+        this.yRotO = this.yBodyRot = this.yHeadRot = this.getYRot();
+        if (!this.isLocalInstanceAuthoritative()) {
+            return;
+        }
+        if (this.hopCooldown > 0) {
+            this.hopCooldown--;
+        }
+        if (this.onGround()) {
+            if (this.playerJumpPendingScale > 0.0F) {
+                this.executeRidersJump(this.playerJumpPendingScale, riddenInput);
+            } else if (riddenInput.lengthSqr() > 0.0 && this.hopCooldown <= 0) {
+                Vec3 movement = this.getDeltaMovement();
+                this.setDeltaMovement(movement.x, HOP_POWER, movement.z);
+                this.hopCooldown = HOP_INTERVAL;
+            }
+            this.playerJumpPendingScale = 0.0F;
+        }
+    }
+
+    // Moves with the rider's WASD, going backwards slowly
+    @Override
+    protected Vec3 getRiddenInput(Player controller, Vec3 selfInput) {
+        float forward = controller.zza <= 0.0F ? controller.zza * 0.25F : controller.zza;
+        return new Vec3(controller.xxa * 0.5F, 0.0, forward);
+    }
+
+    @Override
+    protected float getRiddenSpeed(Player controller) {
+        return StatEffects.ridingSpeed(this.stats.speed());
+    }
+
+    /**
+     * Does a charged jump, going higher with the slime's Bounce and the rider's charge, and forward if they're moving
+     *
+     * @param amount how charged the jump is, 0.4 to 1
+     * @param input  the rider's movement input
+     */
+    private void executeRidersJump(float amount, Vec3 input) {
+        Vec3 movement = this.getDeltaMovement();
+        this.setDeltaMovement(movement.x, this.getJumpPower(amount * StatEffects.RACING_JUMP_MULTIPLIER), movement.z);
+        this.needsSync = true;
+        CommonHooks.onLivingJump(this);
+        if (input.z > 0.0) {
+            float sin = Mth.sin(this.getYRot() * Mth.DEG_TO_RAD);
+            float cos = Mth.cos(this.getYRot() * Mth.DEG_TO_RAD);
+            this.setDeltaMovement(this.getDeltaMovement().add(-0.4F * sin * amount, 0.0, 0.4F * cos * amount));
+        }
+        this.hopCooldown = HOP_INTERVAL;
+    }
+
+    @Override
+    public void onPlayerJump(int jumpAmount) {
+        if (this.isRacing()) {
+            this.playerJumpPendingScale = this.getPlayerJumpPendingScale(Math.max(0, jumpAmount));
+        }
+    }
+
+    @Override
+    public boolean canJump() {
+        return this.isRacing();
+    }
+
+    @Override
+    public void handleStartJump(int jumpScale) {
+        this.playSound(SoundEvents.SLIME_JUMP, 0.6F, 1.0F);
+    }
+
+    @Override
+    public void handleStopJump() {}
+
+    // Racing Slimes jump high, so they (and their rider) don't take fall damage
+    @Override
+    public boolean causeFallDamage(double fallDistance, float damageModifier, DamageSource damageSource) {
+        return !this.isRacing() && super.causeFallDamage(fallDistance, damageModifier, damageSource);
     }
 
     /**
@@ -429,8 +659,7 @@ public class WrestlingSlime extends AbstractCubeMob {
         if (this.level().isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        if (this.owner != null && !this.owner.equals(player.getUUID())) {
-            player.sendOverlayMessage(Component.translatable("entity.slimewrestling.wrestling_slime.not_owner").withStyle(ChatFormatting.RED));
+        if (!this.checkOwner(player)) {
             return InteractionResult.FAIL;
         }
 

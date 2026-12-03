@@ -42,6 +42,7 @@ public class SlimeWrestlingCreativeTabs {
             event.accept(SlimeWrestlingItems.ROCKY_JELLY.get());
             event.accept(SlimeWrestlingItems.SLICK_JELLY.get());
             event.accept(SlimeWrestlingItems.AIRY_JELLY.get());
+            event.accept(SlimeWrestlingItems.SADDLE_JELLY.get());
         }
     }
 

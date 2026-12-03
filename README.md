@@ -51,6 +51,13 @@
 | **Slick Jelly** | Speed | Bounce | Slimeball + Kelp |
 | **Airy Jelly** | Bounce | Size | Slimeball + String |
 
+### Racing
+- Feed a deployed slime a **Saddle Jelly** (Slimeball + Saddle) to turn it into a **Racing Slime**
+- Racing Slimes don't fight, and other slimes leave them alone
+- **Right Click** your Racing Slime to ride it: steer with where you look and WASD, it hops along as you move, and holding **Space** charges a bigger jump like a horse
+- Speed sets how fast it goes and Bounce how high it jumps, and Racing Slimes (and their riders) take no fall damage
+- Use **Shears** on it to take the saddle off and get the Saddle Jelly back
+
 ### Colors
 - Use any vanilla dye on a slime to set its color and pick its team
 - Slimes of the same color are allies and won't attack each other

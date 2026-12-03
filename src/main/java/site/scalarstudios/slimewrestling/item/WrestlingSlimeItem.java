@@ -253,6 +253,12 @@ public class WrestlingSlimeItem extends Item {
         return null;
     }
 
+    // A saddled slime's item is called a Racing Slime
+    @Override
+    public Component getName(ItemStack stack) {
+        return getSlimeData(stack).racing() ? Component.translatable("item.slimewrestling.racing_slime") : super.getName(stack);
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag flag) {
         SlimeData data = getSlimeData(stack);
@@ -264,6 +270,9 @@ public class WrestlingSlimeItem extends Item {
             builder.accept(stat(stat, data.stats().get(stat)));
         }
 
+        if (data.racing()) {
+            builder.accept(Component.translatable("tooltip.slimewrestling.racing").withStyle(ChatFormatting.GOLD));
+        }
         if (isDeployed(stack)) {
             builder.accept(Component.translatable("tooltip.slimewrestling.deployed").withStyle(ChatFormatting.GREEN));
             builder.accept(Component.translatable("tooltip.slimewrestling.recall").withStyle(ChatFormatting.DARK_GRAY));

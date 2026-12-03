@@ -2,6 +2,7 @@
   "itemGroup.slimewrestling": "Slime Wrestling",
 
   "item.slimewrestling.wrestling_slime": "Wrestling Slime",
+  "item.slimewrestling.racing_slime": "Racing Slime",
   "item.slimewrestling.wrestling_slime.already_deployed": "This slime is already deployed, Shift + Right Click to recall it",
   "entity.slimewrestling.wrestling_slime": "Wrestling Slime",
 
@@ -19,11 +20,14 @@
   "item.slimewrestling.rocky_jelly": "Rocky Jelly",
   "item.slimewrestling.slick_jelly": "Slick Jelly",
   "item.slimewrestling.airy_jelly": "Airy Jelly",
+  "item.slimewrestling.saddle_jelly": "Saddle Jelly",
 
   "entity.slimewrestling.wrestling_slime.fed": "%s is now %s, %s is now %s",
   "entity.slimewrestling.wrestling_slime.stat_maxed": "%s is already at %s",
   "entity.slimewrestling.wrestling_slime.stat_empty": "%s is already at %s",
-  "entity.slimewrestling.wrestling_slime.not_owner": "Only this slime's owner can feed it",
+  "entity.slimewrestling.wrestling_slime.not_owner": "Only this slime's owner can do that",
+  "entity.slimewrestling.wrestling_slime.already_racing": "This slime is already saddled",
+  "entity.slimewrestling.wrestling_slime.saddled": "Saddled! Right Click to ride, Shears take the saddle off",
 
   "heritage.slimewrestling.slime": "Slime",
   "heritage.slimewrestling.magma_cube": "Magma Cube",
@@ -44,6 +48,9 @@
   "tooltip.slimewrestling.jelly.up": "+1 %s",
   "tooltip.slimewrestling.jelly.down": "-1 %s",
   "tooltip.slimewrestling.jelly.use": "Right Click your deployed slime to feed it",
+  "tooltip.slimewrestling.saddle_jelly": "Turns a Wrestling Slime into a Racing Slime",
+  "tooltip.slimewrestling.saddle_jelly.remove": "Shears take the saddle off and give this back",
+  "tooltip.slimewrestling.racing": "Saddled for racing, Right Click it to ride",
   "tooltip.slimewrestling.deployed": "Deployed",
   "tooltip.slimewrestling.deploy": "Right Click a block to deploy",
   "tooltip.slimewrestling.recall": "Shift + Right Click to recall"
