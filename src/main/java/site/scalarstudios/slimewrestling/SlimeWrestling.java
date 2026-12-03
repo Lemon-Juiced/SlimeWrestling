@@ -8,6 +8,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.MobSplitEvent;
 import site.scalarstudios.slimewrestling.entity.SlimeWrestlingEntities;
 import site.scalarstudios.slimewrestling.entity.WrestlingSlime;
+import site.scalarstudios.slimewrestling.entity.SlimeLinkEvents;
 import site.scalarstudios.slimewrestling.item.SlimeWrestlingCreativeTabs;
 import site.scalarstudios.slimewrestling.item.SlimeWrestlingItems;
 import site.scalarstudios.slimewrestling.item.component.SlimeWrestlingComponents;
@@ -28,6 +29,9 @@ public class SlimeWrestling {
         // Register Creative Tabs
         SlimeWrestlingCreativeTabs.register(modEventBus);
         modEventBus.addListener(SlimeWrestlingCreativeTabs::registerTabs);
+
+        // Keep deployed slimes tied to their items: recall them when the item or its owner leaves
+        SlimeLinkEvents.register();
 
         // Defeated Wrestling Slimes go back into their item, so they never split like vanilla slimes
         NeoForge.EVENT_BUS.addListener((MobSplitEvent event) -> {
