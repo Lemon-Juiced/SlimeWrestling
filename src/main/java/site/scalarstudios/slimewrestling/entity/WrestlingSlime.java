@@ -3,7 +3,7 @@ package site.scalarstudios.slimewrestling.entity;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -33,7 +33,9 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 import site.scalarstudios.slimewrestling.item.WrestlingSlimeItem;
 import site.scalarstudios.slimewrestling.item.component.SlimeWrestlingComponents;
+import site.scalarstudios.slimewrestling.particle.SlimeWrestlingParticles;
 import site.scalarstudios.slimewrestling.slime.Heritage;
+import site.scalarstudios.slimewrestling.slime.SlimeColors;
 import site.scalarstudios.slimewrestling.slime.SlimeData;
 import site.scalarstudios.slimewrestling.slime.SlimeStats;
 
@@ -260,9 +262,10 @@ public class WrestlingSlime extends AbstractCubeMob {
         return SoundSource.NEUTRAL;
     }
 
+    // The landing splat, in the slime's color
     @Override
     protected ParticleOptions getParticleType() {
-        return ParticleTypes.ITEM_SLIME;
+        return ColorParticleOption.create(SlimeWrestlingParticles.SLIME.get(), SlimeColors.get(this.getColor()));
     }
 
     @Override

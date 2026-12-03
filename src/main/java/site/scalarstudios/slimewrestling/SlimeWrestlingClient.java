@@ -9,9 +9,12 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import site.scalarstudios.slimewrestling.client.SlimeColorTint;
+import site.scalarstudios.slimewrestling.client.SlimeParticleProvider;
 import site.scalarstudios.slimewrestling.client.WrestlingSlimeRenderer;
 import site.scalarstudios.slimewrestling.entity.SlimeWrestlingEntities;
+import site.scalarstudios.slimewrestling.particle.SlimeWrestlingParticles;
 
 @Mod(value = SlimeWrestling.MODID, dist = Dist.CLIENT)
 
@@ -30,6 +33,16 @@ public class SlimeWrestlingClient {
     @SubscribeEvent
     static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(SlimeWrestlingEntities.WRESTLING_SLIME.get(), WrestlingSlimeRenderer::new);
+    }
+
+    /**
+     * Registers the Wrestling Slime's landing splat, which uses the grayscale sprite in particles/slime.json
+     *
+     * @param event the event to register particle providers with
+     */
+    @SubscribeEvent
+    static void registerParticleProviders(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(SlimeWrestlingParticles.SLIME.get(), SlimeParticleProvider::new);
     }
 
     /**

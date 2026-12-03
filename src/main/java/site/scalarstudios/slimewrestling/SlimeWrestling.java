@@ -12,6 +12,7 @@ import site.scalarstudios.slimewrestling.entity.SlimeLinkEvents;
 import site.scalarstudios.slimewrestling.item.SlimeWrestlingCreativeTabs;
 import site.scalarstudios.slimewrestling.item.SlimeWrestlingItems;
 import site.scalarstudios.slimewrestling.item.component.SlimeWrestlingComponents;
+import site.scalarstudios.slimewrestling.particle.SlimeWrestlingParticles;
 
 @Mod(SlimeWrestling.MODID)
 public class SlimeWrestling {
@@ -20,11 +21,12 @@ public class SlimeWrestling {
     public SlimeWrestling(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(this::commonSetup);
 
-        // Register Data Components, Entities and Items
+        // Register Data Components, Entities, Items and Particles
         SlimeWrestlingComponents.register(modEventBus);
         SlimeWrestlingEntities.register(modEventBus);
         modEventBus.addListener(SlimeWrestlingEntities::registerAttributes);
         SlimeWrestlingItems.register(modEventBus);
+        SlimeWrestlingParticles.register(modEventBus);
 
         // Register Creative Tabs
         SlimeWrestlingCreativeTabs.register(modEventBus);
