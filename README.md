@@ -1,5 +1,3 @@
-![Slime Wrestling](src/main/resources/slime_wrestling_banner.png)
-
 # Slime Wrestling
 ***Raise your own slimes, shape their strengths, and throw them into the ring, for Minecraft 26.3+***
 
